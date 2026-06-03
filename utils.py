@@ -66,7 +66,7 @@ def build_template_patterns(template_name: Optional[str] = None) -> List[str]:
         return list(TEMPLATE_PATTERNS)
 
     flexible_name = r"[\s._-]+".join(tokens)
-    return [rf"\b{flexible_name}\b", *TEMPLATE_PATTERNS]
+    return [rf"(?<!\w){flexible_name}(?!\w)", *TEMPLATE_PATTERNS]
 
 
 def click_template_by_name(page, template_name: str, timeout: int = 15) -> bool:
