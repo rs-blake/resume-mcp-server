@@ -52,6 +52,61 @@ def click_button_by_patterns(page, patterns: Iterable[str], timeout: int = 15) -
     return False
 
 
+def build_template_patterns(template_name: Optional[str] = None) -> List[str]:
+    """Return ordered template text patterns, preferring a requested template."""
+    if not template_name or not template_name.strip():
+        return list(TEMPLATE_PATTERNS)
+
+    tokens = [
+        re.escape(token)
+        for token in re.split(r"[\s._-]+", template_name.strip())
+        if token
+    ]
+    if not tokens:
+        return list(TEMPLATE_PATTERNS)
+
+    flexible_name = r"[\s._-]+".join(tokens)
+    return [rf"\b{flexible_name}\b", *TEMPLATE_PATTERNS]
+
+
+def click_template_by_name(page, template_name: str, timeout: int = 15) -> bool:
+    """Click a requested template or its action button when visible."""
+    patterns = build_template_patterns(template_name)
+    template_pattern = re.compile(patterns[0], re.I)
+    action_pattern = re.compile(
+        r"use\s+template|use\s+this|select|continue|next",
+        re.I,
+    )
+
+    for selector in ["button:visible:not([disabled])", "a:visible:not([disabled])"]:
+        locator = page.locator(selector, has_text=template_pattern)
+        if locator.count():
+            try:
+                locator.first.click(timeout=timeout * 1000)
+                return True
+            except Exception as exc:
+                logger.debug("Template click failed for %s: %s", template_name, exc)
+
+    containers = page.locator(
+        "article, li, section, div",
+        has_text=template_pattern,
+    )
+    for idx in range(min(containers.count(), 20)):
+        container = containers.nth(idx)
+        action = container.locator(
+            "button:visible:not([disabled]), a:visible:not([disabled])",
+        ).filter(has_text=action_pattern)
+        if action.count() == 0:
+            continue
+        try:
+            action.first.click(timeout=timeout * 1000)
+            return True
+        except Exception as exc:
+            logger.debug("Template action click failed for %s: %s", template_name, exc)
+
+    return False
+
+
 def set_input_files(page, file_path: Path) -> bool:
     """Set files on the first available file input."""
     file_inputs = page.locator('input[type="file"]')
@@ -307,7 +362,11 @@ def fill_job_description_textarea(page, job_text: str) -> bool:
     return False
 
 
-def select_template_if_needed(page, timeout: int = 120) -> bool:
+def select_template_if_needed(
+    page,
+    timeout: int = 120,
+    template_name: Optional[str] = None,
+) -> bool:
     """Select a template when the picker step is shown."""
     try:
         body = page.inner_text("body", timeout=5000)
@@ -317,8 +376,24 @@ def select_template_if_needed(page, timeout: int = 120) -> bool:
     if "TEMPLATES" not in body.upper() and "/resume-builder/" in page.url:
         return True
 
+    if template_name and template_name.strip():
+        logger.info("Selecting requested resume template: %s", template_name)
+        if click_template_by_name(page, template_name, timeout=min(timeout, 15)):
+            try:
+                page.wait_for_url("**/resume-builder/**", timeout=timeout * 1000)
+                wait_for_navigation(page, timeout)
+                return True
+            except Exception as exc:
+                logger.warning("Template selection navigation failed: %s", exc)
+                return False
+        logger.warning("Requested template not found, falling back to default template")
+
     logger.info("Selecting resume template")
-    if click_button_by_patterns(page, TEMPLATE_PATTERNS, timeout=min(timeout, 15)):
+    if click_button_by_patterns(
+        page,
+        build_template_patterns(),
+        timeout=min(timeout, 15),
+    ):
         try:
             page.wait_for_url("**/resume-builder/**", timeout=timeout * 1000)
             wait_for_navigation(page, timeout)

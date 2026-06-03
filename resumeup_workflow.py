@@ -39,6 +39,7 @@ def run_tailor_and_download(
     file_path: Optional[str] = None,
     resume_id: Optional[str] = None,
     resume_name: Optional[str] = None,
+    template_name: Optional[str] = None,
     target_score: int = 95,
     max_attempts: int = 8,
     output_dir: str = ".",
@@ -75,13 +76,17 @@ def run_tailor_and_download(
             if not path.exists():
                 return {"success": False, "message": f"Resume file not found: {path}"}
 
-            resume_data = handler.upload_resume(path)
+            resume_data = handler.upload_resume(path, template_name=template_name)
             if resume_data is None:
                 return {"success": False, "message": "Failed to upload resume"}
 
             session.resume_data = resume_data
             session.resume_id = resume_data.id
-            select_template_if_needed(handler.page, handler.timeout)
+            select_template_if_needed(
+                handler.page,
+                handler.timeout,
+                template_name=template_name,
+            )
             dismiss_editing_conflict(handler.page)
 
         session.job_description_text = job_description_text.strip()
