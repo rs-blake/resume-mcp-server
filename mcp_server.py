@@ -110,6 +110,7 @@ def _handle_upload_resume(arguments: Dict[str, Any]) -> Dict[str, Any]:
     session = _require_session(arguments["session_id"])
     file_path = arguments.get("file_path")
     resume_id = arguments.get("resume_id")
+    template_name = arguments.get("template_name") or arguments.get("look")
 
     if resume_id:
         if not session.processor.navigate_to_editor(resume_id):
@@ -118,7 +119,7 @@ def _handle_upload_resume(arguments: Dict[str, Any]) -> Dict[str, Any]:
                 "message": f"Failed to navigate to resume: {resume_id}",
             }
 
-        if not session.processor.select_template():
+        if not session.processor.select_template(template_name=template_name):
             return {
                 "success": False,
                 "message": "Failed to open resume editor",
@@ -145,7 +146,7 @@ def _handle_upload_resume(arguments: Dict[str, Any]) -> Dict[str, Any]:
             "message": f"Resume file not found: {path}",
         }
 
-    resume_data = session.handler.upload_resume(path)
+    resume_data = session.handler.upload_resume(path, template_name=template_name)
     if resume_data is None:
         return {
             "success": False,
@@ -155,7 +156,7 @@ def _handle_upload_resume(arguments: Dict[str, Any]) -> Dict[str, Any]:
     session.resume_data = resume_data
     session.resume_id = resume_data.id
 
-    if not session.processor.select_template():
+    if not session.processor.select_template(template_name=template_name):
         return {
             "success": False,
             "message": "Resume uploaded but template selection failed",
@@ -369,6 +370,7 @@ def _handle_tailor_and_download(arguments: Dict[str, Any]) -> Dict[str, Any]:
         file_path=arguments.get("file_path"),
         resume_id=arguments.get("resume_id"),
         resume_name=arguments.get("resume_name"),
+        template_name=arguments.get("template_name") or arguments.get("look"),
         target_score=int(arguments.get("target_score", 95)),
         max_attempts=int(arguments.get("max_attempts", 8)),
         output_dir=arguments.get("output_dir", "."),
@@ -473,6 +475,7 @@ def _handle_search_and_tailor(arguments: Dict[str, Any]) -> Dict[str, Any]:
         file_path=arguments.get("file_path"),
         resume_id=arguments.get("resume_id"),
         resume_name=arguments.get("resume_name"),
+        template_name=arguments.get("template_name") or arguments.get("look"),
         target_score=int(arguments.get("target_score", 95)),
         max_attempts=int(arguments.get("max_attempts", 8)),
         linkedin_email=arguments.get("linkedin_email"),
@@ -570,6 +573,14 @@ async def list_tools() -> list[types.Tool]:
                     "session_id": {"type": "string"},
                     "file_path": {"type": "string"},
                     "resume_id": {"type": "string"},
+                    "template_name": {
+                        "type": "string",
+                        "description": "Preferred ResumeUp template/look name, e.g. ATS Friendly or Luminary",
+                    },
+                    "look": {
+                        "type": "string",
+                        "description": "Alias for template_name",
+                    },
                 },
                 "required": ["session_id"],
             },
@@ -698,6 +709,14 @@ async def list_tools() -> list[types.Tool]:
                     "file_path": {"type": "string"},
                     "resume_id": {"type": "string"},
                     "resume_name": {"type": "string"},
+                    "template_name": {
+                        "type": "string",
+                        "description": "Preferred ResumeUp template/look name, e.g. ATS Friendly or Luminary",
+                    },
+                    "look": {
+                        "type": "string",
+                        "description": "Alias for template_name",
+                    },
                     "target_score": {"type": "integer", "default": 95},
                     "max_attempts": {"type": "integer", "default": 8},
                     "output_dir": {"type": "string"},
@@ -770,6 +789,14 @@ async def list_tools() -> list[types.Tool]:
                     "file_path": {"type": "string", "description": "Base resume file to upload"},
                     "resume_id": {"type": "string"},
                     "resume_name": {"type": "string"},
+                    "template_name": {
+                        "type": "string",
+                        "description": "Preferred ResumeUp template/look name, e.g. ATS Friendly or Luminary",
+                    },
+                    "look": {
+                        "type": "string",
+                        "description": "Alias for template_name",
+                    },
                     "target_score": {"type": "integer", "default": 95},
                     "max_attempts": {"type": "integer", "default": 8},
                     "linkedin_email": {"type": "string"},

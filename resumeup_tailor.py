@@ -91,6 +91,10 @@ def parse_args() -> argparse.Namespace:
         default=".",
         help="Directory to save the downloaded tailored resume PDF. Defaults to current directory.",
     )
+    parser.add_argument(
+        "--template-name",
+        help="Preferred ResumeUp template/look name to use after uploading a new resume.",
+    )
     return parser.parse_args()
 
 
@@ -158,11 +162,18 @@ def run_automation(args: argparse.Namespace) -> int:
                 logger.info("DRY RUN: would upload resume %s", resume_file)
                 logger.info("DRY RUN: would upload job description %s", job_desc_file)
             else:
-                if handler.upload_resume(resume_file) is None:
+                if handler.upload_resume(
+                    resume_file,
+                    template_name=args.template_name,
+                ) is None:
                     browser_context.close()
                     return 1
                 handler.upload_job_description_file(job_desc_file)
-                select_template_if_needed(page, args.timeout)
+                select_template_if_needed(
+                    page,
+                    args.timeout,
+                    template_name=args.template_name,
+                )
                 dismiss_editing_conflict(page)
 
         try:

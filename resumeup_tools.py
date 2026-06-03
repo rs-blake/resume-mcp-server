@@ -18,6 +18,7 @@ from utils import (
     fill_job_description_textarea,
     find_resume_score,
     navigate_to_report_tab,
+    select_template_if_needed,
     set_input_files,
     wait_and_click_reanalyse,
     wait_for_navigation,
@@ -72,7 +73,11 @@ class ResumeUpHandler:
         self.page.wait_for_timeout(800)
         return True
 
-    def upload_resume(self, file_path: Path) -> Optional[ResumeData]:
+    def upload_resume(
+        self,
+        file_path: Path,
+        template_name: Optional[str] = None,
+    ) -> Optional[ResumeData]:
         logger.info("Uploading resume: %s", file_path)
         if not file_path.exists():
             logger.error("Resume file not found: %s", file_path)
@@ -90,6 +95,11 @@ class ResumeUpHandler:
             return None
 
         time.sleep(2)
+        select_template_if_needed(
+            self.page,
+            timeout=self.timeout,
+            template_name=template_name,
+        )
         self._wait_for_editor()
         resume_id = extract_resume_id_from_url(self.page.url) or str(int(time.time()))
 

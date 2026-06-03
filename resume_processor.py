@@ -1,13 +1,12 @@
 """Resume processor for handling browser automation and authentication."""
 
-import re
 import logging
 import os
 from typing import Optional
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 
-from utils import is_signed_in, wait_for_navigation
+from utils import is_signed_in, select_template_if_needed, wait_for_navigation
 from constants import LOGIN_URL, APP_URL, DEFAULT_TIMEOUT, SESSION_DIR, VIEWPORT_WIDTH, VIEWPORT_HEIGHT
 
 logger = logging.getLogger(__name__)
@@ -160,41 +159,21 @@ class ResumeProcessor:
             logger.error(f"Error navigating to editor: {e}")
             return False
     
-    def select_template(self) -> bool:
+    def select_template(self, template_name: Optional[str] = None) -> bool:
         """Select a resume template if in template selection step.
         
         Returns:
             True if template selected or already in editor, False on error
         """
         try:
-            # Check if we're already in the editor
-            if "/resume-builder/" in self.page.url:
-                logger.info("Already in resume editor")
-                return True
-            
-            logger.info("Selecting template...")
-            
-            # Try common template selection patterns
-            for pattern in [
-                r"ATS.Friendly", r"ATS Friendly",
-                r"Craft", r"Catalyst", r"Luminary",
-                r"Use Template", r"Use This",
-                r"Continue", r"Next",
-            ]:
-                loc = self.page.locator("button:visible:not([disabled])", has_text=re.compile(pattern, re.I))
-                if loc.count() > 0:
-                    try:
-                        loc.first.click(timeout=10000)
-                        break
-                    except Exception:
-                        continue
-            
-            # Wait for editor to load
-            self.page.wait_for_url("**/resume-builder/**", timeout=self.timeout * 1000)
-            wait_for_navigation(self.page, self.timeout)
-            
-            logger.info("Template selected and editor loaded")
-            return True
+            selected = select_template_if_needed(
+                self.page,
+                timeout=self.timeout,
+                template_name=template_name,
+            )
+            if selected:
+                logger.info("Template selected and editor loaded")
+            return selected
         
         except Exception as e:
             logger.error(f"Error selecting template: {e}")
